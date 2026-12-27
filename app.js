@@ -195,7 +195,11 @@
   $('imp').onclick = () => $('file').click();
   $('file').onchange = async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    try { const o = JSON.parse(await f.text()); if (!o.utasaiten) throw 0; const s = clean(Object.assign({}, o.song, { id: '' })); songs.push(s); save(); home(); say('「' + s.title + '」を読み込みました。'); }
+    try { // 1曲（song）でも、何曲かまとめたもの（songs）でも読む
+      const o = JSON.parse(await f.text()); if (!o.utasaiten) throw 0;
+      const got = (Array.isArray(o.songs) ? o.songs : [o.song]).map(x => clean(x && Object.assign({}, x, { id: '' }))).filter(Boolean); if (!got.length) throw 0;
+      songs.push(...got); save(); home(); say(got.length > 1 ? got.length + ' 曲を読み込みました。' : '「' + got[0].title + '」を読み込みました。');
+    }
     catch (x) { say('このアプリの曲のファイルではないようです。'); }
   };
 
