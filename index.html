@@ -71,7 +71,7 @@ canvas{display:block;width:100%;height:240px;border-radius:10px;background:#101a
     <label>お手本の歌手の声<select id="fRange"><option value="male">男性</option><option value="female">女性</option><option value="wide">分からない・男女両方</option></select></label>
   </div>
   <div class="card" id="fit"><h2>歌うときの動画との合わせ方</h2>
-    <div class="step"><span>始まりのずれ</span><button data-off="-0.1">−</button><b id="vOff"></b><button data-off="0.1">＋</button></div>
+    <div class="step" style="flex-wrap:wrap"><span style="flex:1 0 100%">始まりのずれ（− で青い棒が早く、＋ で遅く出る）</span><button data-off="-1">−1秒</button><button data-off="-0.1">−0.1</button><b id="vOff" style="flex:1"></b><button data-off="0.1">＋0.1</button><button data-off="1">＋1秒</button></div>
     <button class="wide" id="goTap" style="margin-top:10px">動画を聞いて合わせる</button>
     <div class="step"><span>キーの差（半音）</span><button data-key="-1">−</button><b id="vKey"></b><button data-key="1">＋</button></div>
   </div>
@@ -93,15 +93,21 @@ canvas{display:block;width:100%;height:240px;border-radius:10px;background:#101a
 
 <section id="s-edit" hidden>
   <canvas id="cEdit"></canvas>
+  <div class="card" style="margin-top:10px"><h2>歌の所だけ残す</h2>
+    <p class="sub" id="mInfo"></p>
+    <button class="main wide" id="eHold" hidden style="min-height:110px;touch-action:none;user-select:none;-webkit-user-select:none">歌っている間、押し続ける</button>
+    <div class="row"><button id="eMark"></button></div></div>
+  <div id="eNorm">
   <div class="row"><button id="ePrev">前へ</button><button id="ePlay" class="on">聞く</button><button id="eNext">次へ</button></div>
   <label class="chk"><input type="checkbox" id="eVideo" checked>動画も一緒に鳴らす</label>
   <div class="card"><p class="sub" id="eInfo" style="margin-top:0"></p>
     <div class="row"><button id="eRange">範囲で選ぶ</button><button data-mv="1">半音上げる</button><button data-mv="-1">半音下げる</button><button data-mv="12">1オクターブ上げる</button><button data-mv="-12">1オクターブ下げる</button><button id="eDel">消す</button><button id="eUndo">元に戻す</button></div>
-  </div>
+  </div></div>
 </section>
 
 <section id="s-tap" hidden>
-  <div class="card"><p id="tapInfo"></p><button class="main wide" id="tapNow">いま歌い出し</button></div>
+  <div class="card" id="autoCard"><p id="autoInfo" style="margin-top:0"></p><button class="main wide" id="tapAuto">自動で合わせる</button></div>
+  <div class="card"><p id="tapInfo"></p><button class="wide" id="tapNow">いま歌い出し</button></div>
 </section>
 
 <section id="s-sing" hidden>
