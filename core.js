@@ -87,6 +87,44 @@
     return out.sort((a, b) => b[1] - a[1]).slice(0, 7);
   }
 
+  const pause = () => new Promise(r => setTimeout(r, 0));
+  const cut = (x, c, n) => { const o = new Float32Array(n), s = Math.max(0, c), e = Math.min(x.length, c + n); if (e > s) o.set(x.subarray(s, e), s - c); return o; };
+
+  // ---- AI で分けた歌声だけの音から、お手本の高さの線を作る ----
+  // 小さな音（分け残りの伴奏・息）は捨て、前後0.9秒の中央から10.5半音より離れた所はオクターブの読み違いとみて直す（voice-trader の方法）
+  async function voiceLine(x, sr) {
+    const n = Math.ceil(x.length / sr * FPS), rms = new Float32Array(n), at = i => Math.round(i * sr / FPS) - 2048;
+    for (let i = 0; i < n; i++) { const c = at(i); let e = 0; for (let k = Math.max(0, c); k < Math.min(x.length, c + 4096); k++) e += x[k] * x[k]; rms[i] = Math.sqrt(e / 4096); }
+    const loud = Float32Array.from(rms).sort()[Math.floor(n * 0.95)] || 0, gate = Math.max(0.004, loud * 0.1), p = new Float32Array(n).fill(NaN);
+    for (let i = 0; i < n; i++) { if (rms[i] > gate) p[i] = voicePitch(cut(x, at(i), 4096), sr, gate).midi; if (i % 200 === 199) await pause(); }
+    const w = Math.round(0.9 * FPS), out = p.slice();
+    for (let i = 0; i < n; i++) {
+      if (isNaN(p[i])) continue;
+      const m = median(p.slice(Math.max(0, i - w), i + w + 1).filter(v => !isNaN(v)));
+      while (out[i] - m > 10.5) out[i] -= 12; while (m - out[i] > 10.5) out[i] += 12;
+    }
+    return out;
+  }
+  // ---- 混ざった音から旋律を推測する線（歌声が入っていない、ガイドの旋律だけのカラオケ用） ----
+  async function mixLine(L, R, sr, lo, hi) {
+    const n = Math.ceil(L.length / sr * FPS), fr = [];
+    for (let i = 0; i < n; i++) {
+      const c = Math.round(i * sr / FPS) - 4096, l = cut(L, c, 8192), r = cut(R, c, 8192), s = new Float32Array(8192);
+      for (let k = 0; k < 8192; k++) { const a = l[k], b = r[k]; l[k] = (a + b) / 2; s[k] = (a - b) / 2; }
+      fr.push(candidates(l, s, sr, lo, hi)); if (i % 100 === 99) await pause();
+    }
+    return track(fr);
+  }
+  // ---- 伴奏でいちばん目立つ音の高さ。1こま1文字（文字の番号＝高さ、空白＝なし）。マイクに回りこんだ伴奏を見分けるのに使う ----
+  async function backTone(L, R, sr) {
+    const n = Math.ceil(L.length / sr * FPS); let s = '';
+    for (let i = 0; i < n; i++) {
+      const c = Math.round(i * sr / FPS) - 4096, l = cut(L, c, 8192), r = cut(R, c, 8192); for (let k = 0; k < 8192; k++) l[k] = (l[k] + r[k]) / 2;
+      const q = candidates(l, null, sr, 45, 82); s += q.length ? String.fromCharCode(Math.round(q[0][0])) : ' '; if (i % 100 === 99) await pause();
+    }
+    return s;
+  }
+
   // ---- 候補のつながりから、いちばん自然な1本の旋律を選ぶ（ビタビ） ----
   function track(frames, strict) {
     const tops = []; for (const f of frames) if (f && f.length) tops.push(f[0][1]);
@@ -243,5 +281,5 @@
     return out;
   };
 
-  g.Core = { FPS, f2m, m2f, median, fold, credit, magnitude, voicePitch, candidates, track, toNotes, phrases, score, align, ytId, demo };
+  g.Core = { FPS, f2m, m2f, median, fold, credit, magnitude, voicePitch, voiceLine, mixLine, backTone, candidates, track, toNotes, phrases, score, align, ytId, demo };
 })(typeof window !== 'undefined' ? window : globalThis);
