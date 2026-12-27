@@ -42,6 +42,10 @@ canvas{display:block;width:100%;height:240px;border-radius:10px;background:#101a
 .big small{font-size:22px}
 .bar{display:grid;grid-template-columns:5em 1fr 3em;gap:10px;align-items:center;margin:8px 0}.bar .meter{margin:0}.bar b{text-align:right}
 .ph{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:8px 0}.ph span{flex:1;font-size:14px}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:16px;text-align:center}.drop.over{border-color:var(--accent);background:#fbf1ee}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}summary::before{content:'＋';margin-right:8px}details[open]>summary::before{content:'−'}
+input[type=range]{width:100%;min-height:36px;accent-color:var(--accent)}
+#live{font-size:22px;font-weight:700;text-align:center;min-height:36px;margin:6px 0}
 .step{display:flex;align-items:center;gap:8px;margin-top:10px}.step b{min-width:5em;text-align:center}.step span{flex:1;font-size:14px}
 </style>
 </head>
@@ -53,30 +57,47 @@ canvas{display:block;width:100%;height:240px;border-radius:10px;background:#101a
 <section id="s-home">
   <div class="card"><h2>曲</h2><div id="songs"></div>
     <button class="main wide" id="add">曲を足す</button>
-    <div class="row"><button id="imp">受け取った曲のファイルを読み込む</button></div>
-    <input type="file" id="file" accept=".txt,.json,text/plain,application/json" hidden></div>
-  <p class="sub">歌うときはイヤホンを使ってください。伴奏がマイクに入ると、正しく採点できません。声や曲の音は保存も送信もしません。曲の登録と点数は、この端末の中だけに残ります。</p>
+    <div class="row"><button id="imp">できあがった曲のファイルを読み込む</button></div>
+    <input type="file" id="file" hidden></div>
+  <p class="sub">曲・声・点数は、どこにも送りません。この端末の中だけで扱います。歌った声は残しません。</p>
+</section>
+
+<section id="s-add" hidden>
+  <div class="card"><h2>音のファイルから作る（おすすめ）</h2>
+    <div class="drop" id="drop"><p style="margin-top:0">CD から取り込んだ曲や、買った曲のファイル（mp3・m4a・wav など）を選ぶだけです。歌声を消した伴奏と、お手本ができます。</p>
+    <button class="main wide" id="pick">曲のファイルを選ぶ</button><input type="file" id="pickFile" accept="audio/*,video/mp4,.m4a,.mp3,.wav,.flac,.ogg" hidden></div>
+    <p class="sub">3〜4分の曲で1〜3分かかります。初めの1回だけ、AI の部品（約180MB）を取り込みます。</p></div>
+  <div class="card"><h2>YouTube から作る</h2>
+    <label style="margin-top:0">歌の入った動画の URL<input type="text" id="aUrl" inputmode="url" autocomplete="off"></label>
+    <button class="main wide" id="aGo" style="margin-top:10px">この動画で作る</button>
+    <p class="sub" id="aHelp"></p></div>
+</section>
+
+<section id="s-make" hidden>
+  <div class="card"><h2 id="mkStep">準備しています</h2><div class="meter"><i id="mkBar"></i></div><p class="sub" id="mkInfo"></p>
+    <div class="row"><button id="mkCut" hidden>ここまでで作る</button><button id="mkStop">やめる</button></div></div>
 </section>
 
 <section id="s-song" hidden>
   <div class="card">
     <button class="main wide" id="goSing">歌って採点する</button>
     <p class="sub" id="state"></p>
-    <div class="row"><button id="goRec">お手本を作る</button><button id="goEdit">お手本を直す</button></div>
+    <button class="main wide" id="goMake" hidden>この動画からお手本を作る</button>
   </div>
-  <div class="card"><h2>曲の設定</h2>
+  <div class="card" id="hist"><h2>これまでの点数</h2><p id="histList"></p></div>
+  <div class="row" style="margin-bottom:14px"><button id="exp">スマホや家族に渡すファイルを作る</button></div>
+  <details class="card"><summary>細かい設定</summary>
+  <div class="row"><button id="goEdit">お手本を直す</button><button id="reMake">お手本を作り直す</button><button id="goRec">ほかの方法でお手本を作る</button></div>
     <label>曲名<input type="text" id="fTitle" autocomplete="off"></label>
-    <label>お手本にする動画（PV など、歌の入ったもの）の URL<input type="text" id="fRef" inputmode="url" autocomplete="off"></label>
-    <label>歌うときの動画（カラオケ）の URL。空ならお手本の動画で歌う<input type="text" id="fKar" inputmode="url" autocomplete="off"></label>
-    <label>お手本の歌手の声<select id="fRange"><option value="male">男性</option><option value="female">女性</option><option value="wide">分からない・男女両方</option></select></label>
-  </div>
-  <div class="card" id="fit"><h2>歌うときの動画との合わせ方</h2>
+    <label class="ytOnly">お手本にする動画（PV など、歌の入ったもの）の URL<input type="text" id="fRef" inputmode="url" autocomplete="off"></label>
+    <label class="ytOnly">歌うときの動画（カラオケ）の URL。空ならお手本の動画で歌う<input type="text" id="fKar" inputmode="url" autocomplete="off"></label>
+    <label class="ytOnly">お手本の歌手の声（ほかの方法で作るときだけ使う）<select id="fRange"><option value="male">男性</option><option value="female">女性</option><option value="wide">分からない・男女両方</option></select></label>
+  <div id="fit" style="margin-top:16px"><h2 style="font-size:16px;margin:0">歌うときの動画との合わせ方</h2>
     <div class="step" style="flex-wrap:wrap"><span style="flex:1 0 100%">始まりのずれ（− で青い棒が早く、＋ で遅く出る）</span><button data-off="-1">−1秒</button><button data-off="-0.1">−0.1</button><b id="vOff" style="flex:1"></b><button data-off="0.1">＋0.1</button><button data-off="1">＋1秒</button></div>
     <button class="wide" id="goTap" style="margin-top:10px">動画を聞いて合わせる</button>
     <div class="step"><span>キーの差（半音）</span><button data-key="-1">−</button><b id="vKey"></b><button data-key="1">＋</button></div>
   </div>
-  <div class="card" id="hist"><h2>これまでの点数</h2><p id="histList"></p></div>
-  <div class="row"><button id="exp">この曲を家族に送る</button><button id="del">この曲を消す</button></div>
+  <div class="row"><button id="del">この曲を消す</button></div></details>
 </section>
 
 <section id="s-rec" hidden>
@@ -99,7 +120,7 @@ canvas{display:block;width:100%;height:240px;border-radius:10px;background:#101a
     <div class="row"><button id="eMark"></button></div></div>
   <div id="eNorm">
   <div class="row"><button id="ePrev">前へ</button><button id="ePlay" class="on">聞く</button><button id="eNext">次へ</button></div>
-  <label class="chk"><input type="checkbox" id="eVideo" checked>動画も一緒に鳴らす</label>
+  <label class="chk"><input type="checkbox" id="eVideo" checked>曲も一緒に鳴らす</label>
   <div class="card"><p class="sub" id="eInfo" style="margin-top:0"></p>
     <div class="row"><button id="eRange">範囲で選ぶ</button><button data-mv="1">半音上げる</button><button data-mv="-1">半音下げる</button><button data-mv="12">1オクターブ上げる</button><button data-mv="-12">1オクターブ下げる</button><button id="eDel">消す</button><button id="eUndo">元に戻す</button></div>
   </div></div>
@@ -112,9 +133,12 @@ canvas{display:block;width:100%;height:240px;border-radius:10px;background:#101a
 
 <section id="s-sing" hidden>
   <canvas id="cSing"></canvas>
+  <div id="live" role="status"></div>
   <div class="meter"><i id="lvl2"></i></div>
   <div class="row"><button class="main" id="singGo">始める</button><button id="singEnd" disabled>終わって採点</button></div>
-  <label class="chk"><input type="checkbox" id="guide">お手本の音を鳴らす</label>
+  <label>音の聞き方<select id="out"><option value="ear">イヤホン（おすすめ）</option><option value="spk">スピーカー（伴奏の回りこみを消す）</option></select></label>
+  <label id="volBox">お手本の歌声の大きさ<input type="range" id="vol" min="0" max="100" value="0"></label>
+  <label class="chk"><input type="checkbox" id="guide">お手本の高さを笛の音で鳴らす</label>
   <p class="sub" id="singState"></p>
 </section>
 
@@ -127,6 +151,7 @@ canvas{display:block;width:100%;height:240px;border-radius:10px;background:#101a
 </main>
 <div id="msg" role="status" hidden></div>
 <script src="core.js"></script>
+<script src="sound.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
