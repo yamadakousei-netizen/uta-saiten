@@ -213,6 +213,21 @@
     };
   }
 
+  // ---- お手本と、別の動画（カラオケ）から読み取った高さの線を照らし、始まりのずれ（秒）とキーの差を探す ----
+  function align(notes, line) {
+    const l = notes[notes.length - 1], a = new Float32Array(Math.ceil((l[0] + l[1]) * FPS) + 1).fill(NaN), all = [];
+    for (const n of notes) for (let i = Math.ceil(n[0] * FPS); i < (n[0] + n[1]) * FPS; i++) a[i] = n[2];
+    for (let sh = -30 * FPS; sh <= 30 * FPS; sh++) {
+      const c = new Array(12).fill(0); let n = 0;
+      for (let i = Math.max(0, -sh); i < Math.min(a.length, line.length - sh); i++) { const d = line[i + sh] - a[i]; if (d === d) { n++; c[((Math.round(d) % 12) + 12) % 12]++; } }
+      let k = 0; for (let j = 1; j < 12; j++) if (c[j] > c[k]) k = j;
+      all.push({ hit: c[k], sh, key: k > 6 ? k - 12 : k, n });
+    }
+    all.sort((x, y) => y.hit - x.hit);
+    const b = all[0], far = all.find(x => Math.abs(x.sh - b.sh) > FPS / 2);
+    return { offset: b.sh / FPS, key: b.key, hit: b.hit / FPS, both: b.n / FPS, next: far.hit / FPS, sure: b.hit >= 5 * FPS && b.hit >= 1.2 * far.hit };
+  }
+
   const ytId = s => {
     s = String(s || '').trim();
     if (/^[\w-]{11}$/.test(s)) return s;
@@ -228,5 +243,5 @@
     return out;
   };
 
-  g.Core = { FPS, f2m, m2f, median, fold, credit, magnitude, voicePitch, candidates, track, toNotes, phrases, score, ytId, demo };
+  g.Core = { FPS, f2m, m2f, median, fold, credit, magnitude, voicePitch, candidates, track, toNotes, phrases, score, align, ytId, demo };
 })(typeof window !== 'undefined' ? window : globalThis);
