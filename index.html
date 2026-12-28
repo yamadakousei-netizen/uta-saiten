@@ -38,13 +38,16 @@ input[type=text],select{width:100%;min-height:44px;padding:6px 10px;border:1px s
 canvas{display:block;width:100%;height:240px;border-radius:10px;background:#101a30;touch-action:pan-x}
 .meter{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:8px 0}.meter i{display:block;height:100%;width:0;background:var(--ok)}
 #msg{position:fixed;left:12px;right:12px;bottom:16px;max-width:720px;margin:auto;background:var(--navy);color:#fff;border-radius:10px;padding:12px 16px;z-index:9}
-.big{font-size:76px;line-height:1.1;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.big{font-size:clamp(48px,16vw,76px);line-height:1.1;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
 .big small{font-size:22px}
 .bar{display:grid;grid-template-columns:5em 1fr 3em;gap:10px;align-items:center;margin:8px 0}.bar .meter{margin:0}.bar b{text-align:right}
 .ph{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:8px 0}.ph span{flex:1;font-size:14px}
 .drop{border:2px dashed var(--line);border-radius:10px;padding:16px;text-align:center}.drop.over{border-color:var(--accent);background:#fbf1ee}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}summary::before{content:'＋';margin-right:8px}details[open]>summary::before{content:'−'}
 input[type=range]{width:100%;min-height:36px;accent-color:var(--accent)}
+#cSing{height:clamp(220px,38vh,360px)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.chip{border:1px solid var(--line);border-radius:8px;padding:2px 10px;font-size:14px;color:var(--sub);background:var(--card);font-variant-numeric:tabular-nums}.chip.got{background:var(--navy);border-color:var(--navy);color:var(--c);font-weight:700}
+#rBest{text-align:center;font-weight:700;color:var(--accent);min-height:26px}#rSum{text-align:center;margin:0 0 10px}
 #live{font-size:22px;font-weight:700;text-align:center;min-height:36px;margin:6px 0}
 .step{display:flex;align-items:center;gap:8px;margin-top:10px}.step b{min-width:5em;text-align:center}.step span{flex:1;font-size:14px}
 </style>
@@ -133,18 +136,23 @@ input[type=range]{width:100%;min-height:36px;accent-color:var(--accent)}
 
 <section id="s-sing" hidden>
   <canvas id="cSing"></canvas>
-  <div id="live" role="status"></div>
-  <div class="meter"><i id="lvl2"></i></div>
   <div class="row"><button class="main" id="singGo">始める</button><button id="singEnd" disabled>終わって採点</button></div>
+  <div id="live" role="status"></div><div class="chips" id="waza"></div>
+  <div class="meter"><i id="lvl2"></i></div>
+  <label>音程バーの細かさ<select id="vFine"><option value="easy">ゆったり（短い音をまとめる）</option><option value="mid">ふつう</option><option value="raw">細かい（読み取ったまま）</option></select></label>
+  <label>バーの動き<select id="vMove"><option value="page">めくる（カラオケ機ふう）</option><option value="flow">流れる</option></select></label>
+  <label class="chk"><input type="checkbox" id="vFx">光の演出</label>
   <label>音の聞き方<select id="out"><option value="ear">イヤホン（おすすめ）</option><option value="spk">スピーカー（伴奏の回りこみを消す）</option></select></label>
+  <label>使うマイク<select id="fMic"></select></label>
+  <p class="sub" id="micInfo"></p>
   <label id="volBox">お手本の歌声の大きさ<input type="range" id="vol" min="0" max="100" value="0"></label>
   <label class="chk"><input type="checkbox" id="guide">お手本の高さを笛の音で鳴らす</label>
   <p class="sub" id="singState"></p>
 </section>
 
 <section id="s-res" hidden>
-  <div class="card"><div class="big"><span id="rTotal"></span><small> 点</small></div>
-    <div id="rBars"></div><p class="sub" id="rNote"></p><div id="rKey"></div></div>
+  <div class="card"><div class="big"><span id="rTotal"></span><small> 点</small></div><div id="rBest"></div><p id="rSum"></p>
+    <div id="rBars"></div><div class="chips" id="rWaza"></div><p class="sub" id="rNote"></p><div id="rKey"></div></div>
   <div class="card"><h2>直すとよいところ</h2><div id="rList"></div></div>
   <button class="main wide" id="again">もう一度歌う</button>
 </section>
@@ -152,6 +160,7 @@ input[type=range]{width:100%;min-height:36px;accent-color:var(--accent)}
 <div id="msg" role="status" hidden></div>
 <script src="core.js"></script>
 <script src="sound.js"></script>
+<script src="bar.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
