@@ -46,6 +46,7 @@ canvas{display:block;width:100%;height:240px;border-radius:10px;background:#101a
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}summary::before{content:'＋';margin-right:8px}details[open]>summary::before{content:'−'}
 input[type=range]{width:100%;min-height:36px;accent-color:var(--accent)}
 #cSing{height:clamp(220px,38vh,360px)}
+#cQr{height:auto;max-width:100%;margin:0 auto;background:#fff;border-radius:0}#cam{display:block;width:100%;max-height:70vh;background:#000;border-radius:10px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.chip{border:1px solid var(--line);border-radius:8px;padding:2px 10px;font-size:14px;color:var(--sub);background:var(--card);font-variant-numeric:tabular-nums}.chip.got{background:var(--navy);border-color:var(--navy);color:var(--c);font-weight:700}
 #rBest{text-align:center;font-weight:700;color:var(--accent);min-height:26px}#rSum{text-align:center;margin:0 0 10px}
 #live{font-size:22px;font-weight:700;text-align:center;min-height:36px;margin:6px 0}
@@ -60,7 +61,7 @@ input[type=range]{width:100%;min-height:36px;accent-color:var(--accent)}
 <section id="s-home">
   <div class="card"><h2>曲</h2><div id="songs"></div>
     <button class="main wide" id="add">曲を足す</button>
-    <div class="row"><button id="imp">できあがった曲のファイルを読み込む</button></div>
+    <div class="row"><button id="goScan" hidden>QR コードで曲を受け取る</button><button id="imp">できあがった曲のファイルを読み込む</button></div>
     <input type="file" id="file" hidden></div>
   <p class="sub">曲・声・点数は、どこにも送りません。この端末の中だけで扱います。歌った声は残しません。</p>
 </section>
@@ -76,6 +77,15 @@ input[type=range]{width:100%;min-height:36px;accent-color:var(--accent)}
     <p class="sub" id="aHelp"></p></div>
 </section>
 
+<section id="s-qr" hidden>
+  <div class="card"><p id="qrInfo" style="margin-top:0"></p><canvas id="cQr" role="img" aria-label="曲の QR コード"></canvas>
+    <div class="row" id="qrNav"><button id="qrPrev">前の1枚</button><button class="main" id="qrNext">次の1枚</button></div></div>
+</section>
+
+<section id="s-scan" hidden>
+  <div class="card"><p id="scInfo" role="status" style="margin-top:0"></p><video id="cam" playsinline muted></video></div>
+</section>
+
 <section id="s-make" hidden>
   <div class="card"><h2 id="mkStep">準備しています</h2><div class="meter"><i id="mkBar"></i></div><p class="sub" id="mkInfo"></p>
     <div class="row"><button id="mkCut" hidden>ここまでで作る</button><button id="mkStop">やめる</button></div></div>
@@ -88,7 +98,8 @@ input[type=range]{width:100%;min-height:36px;accent-color:var(--accent)}
     <button class="main wide" id="goMake" hidden>この動画からお手本を作る</button>
   </div>
   <div class="card" id="hist"><h2>これまでの点数</h2><p id="histList"></p></div>
-  <div class="row" style="margin-bottom:14px"><button id="exp">スマホや家族に渡すファイルを作る</button></div>
+  <div class="card" id="give"><h2>スマホや家族に渡す</h2><button class="wide" id="goQr">QR コードでスマホに入れる</button><p class="sub" id="giveInfo"></p>
+    <div class="row"><button id="exp">ファイルで渡す</button></div></div>
   <details class="card"><summary>細かい設定</summary>
   <div class="row"><button id="goEdit">お手本を直す</button><button id="reMake">お手本を作り直す</button><button id="goRec">ほかの方法でお手本を作る</button></div>
     <label>曲名<input type="text" id="fTitle" autocomplete="off"></label>
@@ -161,6 +172,8 @@ input[type=range]{width:100%;min-height:36px;accent-color:var(--accent)}
 <script src="core.js"></script>
 <script src="sound.js"></script>
 <script src="bar.js"></script>
+<script src="qrcode.js"></script>
+<script src="share.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
