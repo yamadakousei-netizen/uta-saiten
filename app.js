@@ -2,14 +2,16 @@
   'use strict';
   const C = Core, S = Sound, FPS = C.FPS, $ = id => document.getElementById(id), KEY = 'utasaiten.songs';
   const RANGE = { male: [43, 72], female: [52, 82], wide: [45, 82] };
-  let songs = load(), song = null, screen = 'home', msgT = 0;
+  let seen = null, songs = load(), song = null, screen = 'home', msgT = 0;
 
   // ---- 保存 ----
   function load() {
-    try { const s = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(s)) return s.map(clean).filter(Boolean); } catch (e) { }
+    try { seen = localStorage.getItem(KEY); const s = JSON.parse(seen); if (Array.isArray(s)) return s.map(clean).filter(Boolean); } catch (e) { }
     return [clean({ title: 'ふるさと（練習用の見本・動画なし）', notes: C.demo() })];
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(songs)); } catch (e) { say('保存できませんでした。端末の空きを確かめてください。'); } }
+  function save() { try { const t = JSON.stringify(songs); localStorage.setItem(KEY, t); seen = t; } catch (e) { say('保存できませんでした。端末の空きを確かめてください。'); } }
+  // ほかのタブ（QR から開いたものなど）で曲が増えたら、取り込む。古いタブが新しい曲を消さないように
+  function sync() { let t = null; try { t = localStorage.getItem(KEY); } catch (e) { } if (!t || t === seen || job || timer) return; const id = song && song.id; songs = load(); song = songs.find(s => s.id === id) || song; if (screen === 'home') home(); }
   function clean(o) {
     if (!o || typeof o !== 'object') return null;
     const num = (v, d) => Number.isFinite(+v) ? +v : d;
@@ -177,17 +179,17 @@
 
   // ---- 画面の切り替え ----
   let timer = 0;
-  function halt() { tryStop(); clearInterval(timer); timer = 0; clock.stop(); closeInput(); hush(); onEnd = null; if (job) { const j = job; job = null; if (j.stop) j.stop(); } }
+  function halt() { tryStop(); camStop(); clearInterval(timer); timer = 0; clock.stop(); closeInput(); hush(); onEnd = null; if (job) { const j = job; job = null; if (j.stop) j.stop(); } }
   function show(s) {
     halt(); screen = s;
     for (const e of document.querySelectorAll('main>section')) e.hidden = e.id !== 's-' + s;
     $('back').hidden = s === 'home';
-    $('head').textContent = s === 'home' ? 'うたの採点' : ({ add: '曲を足す', make: '作っています：', rec: 'お手本を作る：', edit: 'お手本を直す：', tap: '歌い出しを合わせる：', sing: '', res: '結果：' }[s] || '') + (s === 'add' ? '' : song.title);
+    $('head').textContent = s === 'home' ? 'うたの採点' : ({ add: '曲を足す', scan: 'QR コードを読む', qr: 'スマホに入れる：', make: '作っています：', rec: 'お手本を作る：', edit: 'お手本を直す：', tap: '歌い出しを合わせる：', sing: '', res: '結果：' }[s] || '') + (s === 'add' || s === 'scan' ? '' : song.title);
     $('stage').hidden = true;
-    ({ home, song: songView, rec: recView, edit: editView, tap: tapView, sing: singView, add: addView, make: () => { }, res: () => { } })[s]();
+    ({ home, song: songView, rec: recView, edit: editView, tap: tapView, sing: singView, add: addView, qr: qrView, scan: scanView, make: () => { }, res: () => { } })[s]();
     scrollTo(0, 0);
   }
-  $('back').onclick = () => { save(); show(screen === 'song' || screen === 'add' || !songs.includes(song) ? 'home' : 'song'); };
+  $('back').onclick = () => { save(); show(screen === 'song' || screen === 'add' || screen === 'scan' || !songs.includes(song) ? 'home' : 'song'); };
 
   function home() {
     const d = $('songs'); d.textContent = '';
@@ -203,7 +205,7 @@
   $('add').onclick = () => show('add');
   function addView() {
     const t = canTab(); $('aUrl').value = ''; $('aGo').disabled = !t;
-    $('aHelp').textContent = t ? '曲を1回、終わりまで流しながら作ります。押すと共有の画面が出るので、このタブを選び、音声の共有を入れてください。歌うときは、この動画に合わせて歌います。' : 'YouTube から作るのは PC の Chrome だけです。PC で作り、できた曲のファイルをこの端末で読み込んでください。';
+    $('aHelp').textContent = t ? '曲を1回、終わりまで流しながら作ります。押すと共有の画面が出るので、このタブを選び、音声の共有を入れてください。歌うときは、この動画に合わせて歌います。' : 'YouTube から作るのは PC の Chrome だけです。PC で作り、曲の画面の「QR コードでスマホに入れる」を、この端末で読んでください。';
   }
   $('pick').onclick = () => $('pickFile').click();
   $('pickFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) fromFile(f); };
@@ -213,7 +215,7 @@
   const alive = j => { if (job !== j) throw new Error(''); };
   async function making(f) {
     const j = job = {}; $('mkCut').hidden = true; try { lock = await navigator.wakeLock.request('screen'); } catch (e) { }
-    try { await f(j); alive(j); job = null; save(); show('song'); say('できました。「歌って採点する」で歌えます。'); }
+    try { await f(j); alive(j); job = null; save(); show('song'); say('できました。「歌って採点する」で歌えます。' + (song.snd ? '' : 'スマホで歌うときは「QR コードでスマホに入れる」を押してください。')); }
     catch (e) { if (e.message) { if (job === j) { job = null; show(songs.includes(song) ? 'song' : 'add'); } say(e.message); } }
   }
   $('mkStop').onclick = () => $('back').click();
@@ -276,7 +278,7 @@
   }
   function refresh() {
     const n = song.notes.length;
-    const tube = !song.snd; $('goSing').hidden = !n; $('goMake').hidden = !!n || !song.ref; $('goEdit').disabled = $('exp').disabled = !n; $('fit').hidden = !n || !tube; $('reMake').hidden = !tube || !song.ref || !n; $('goRec').hidden = !tube; document.querySelectorAll('.ytOnly').forEach(e => e.hidden = !tube); $('goTap').hidden = !(song.kar || song.ref);
+    const tube = !song.snd; $('goSing').hidden = !n; $('goMake').hidden = !!n || !song.ref; $('goEdit').disabled = $('exp').disabled = $('goQr').disabled = !n; $('goQr').hidden = !tube; $('giveInfo').textContent = tube ? 'スマホのカメラで写すだけで、曲が入ります。' : '音の入った曲は大きいので、ファイルで渡します。スマホで同じ音のファイルを選んで作ることもできます。'; $('fit').hidden = !n || !tube; $('reMake').hidden = !tube || !song.ref || !n; $('goRec').hidden = !tube; document.querySelectorAll('.ytOnly').forEach(e => e.hidden = !tube); $('goTap').hidden = !(song.kar || song.ref);
     $('state').textContent = n ? 'お手本：' + n + ' 音' : song.ref ? '動画を1回、終わりまで流してお手本を作ります（PC の Chrome）。共有の画面でこのタブを選び、音声の共有を入れてください。' : '「細かい設定」でお手本の動画の URL を入れてください。';
     $('vOff').textContent = (song.offset > 0 ? '+' : '') + song.offset.toFixed(1) + ' 秒'; $('vKey').textContent = (song.key > 0 ? '+' : '') + song.key;
     $('hist').hidden = !song.hist.length; $('histList').textContent = song.hist.slice().reverse().map(h => h.d + '　' + h.p + ' 点').join(' ／ ');
@@ -292,6 +294,39 @@
   document.querySelectorAll('[data-key]').forEach(b => b.onclick = () => { song.key = Math.max(-12, Math.min(12, song.key + +b.dataset.key)); save(); refresh(); });
   $('del').onclick = () => { if (confirm('「' + song.title + '」を消しますか。お手本と点数も消えます。')) { songs = songs.filter(s => s !== song); if (song.snd) S.del(song.id).catch(() => { }); save(); show('home'); } };
   $('goSing').onclick = () => { from = 0; $('vol').value = 0; show('sing'); }; $('goRec').onclick = () => show('rec'); $('goEdit').onclick = () => show('edit'); $('goTap').onclick = () => show('tap');
+
+  // ---- QR コードで渡す・受け取る（YouTube の曲だけ。点数は入れない） ----
+  let qr = [], qi = 0, cam = null;
+  $('goQr').onclick = () => show('qr');
+  async function qrView() { qr = []; $('qrNav').hidden = true; $('qrInfo').textContent = '用意しています。'; const s = song; try { const l = await Share.links(s); if (screen !== 'qr' || song !== s) return; qr = l; qi = 0; qrDraw(); } catch (e) { $('qrInfo').textContent = 'QR コードを作れませんでした。「ファイルで渡す」をお使いください。'; } }
+  function qrDraw() {
+    Share.draw($('cQr'), qr[qi]); const n = qr.length; $('qrNav').hidden = n < 2; $('qrPrev').disabled = !qi; $('qrNext').disabled = qi === n - 1;
+    $('qrInfo').textContent = 'スマホのカメラで写し、出てきたリンクを開くと、この曲が入ります。' + (n > 1 ? '長い曲なので ' + n + ' 枚あります。いまは ' + (qi + 1) + ' 枚目です。順に全部読んでください。' : '');
+  }
+  $('qrPrev').onclick = () => { qi--; qrDraw(); }; $('qrNext').onclick = () => { qi++; qrDraw(); };
+  // 読めたら true。何枚かに分かれているときは、残りを知らせる
+  async function receive(text) {
+    let r; try { r = await Share.take(text); } catch (e) { say(e.message); return false; } if (!r) return false;
+    if (r.left) { const m = r.n + ' 枚のうち ' + (r.n - r.left.length) + ' 枚を読みました。次は ' + r.left[0] + ' 枚目です。'; if (screen === 'scan') $('scInfo').textContent = m; else say(m); return false; }
+    enter(clean(Object.assign({}, r.song, { id: '' }))); return true;
+  }
+  function enter(s) {
+    halt(); sync(); undo = null; const same = songs.filter(x => !x.snd && x.ref && x.ref === s.ref), old = same.find(x => x.title === s.title) || same[0], key = x => JSON.stringify([x.notes, x.kar, x.offset, x.key]); let m = '「' + s.title + '」が入りました。「歌って採点する」で歌えます。';
+    if (!old) { songs.push(s); song = s; }
+    else { song = old; if (key(old) === key(s)) m = 'この曲は、もう入っています。'; else if (!old.notes.length || confirm('「' + old.title + '」は、もう入っています。新しいお手本に入れかえますか。点数は残ります。')) for (const k of ['title', 'kar', 'range', 'offset', 'key', 'notes']) old[k] = s[k]; else m = '入れかえませんでした。'; }
+    save(); show('song'); say(m);
+  }
+  function arrive() { const h = location.hash; if (!h.startsWith('#q=')) return; history.replaceState(null, '', location.pathname + location.search); receive(h); }
+  if (window.BarcodeDetector) BarcodeDetector.getSupportedFormats().then(f => { $('goScan').hidden = !f.includes('qr_code'); }).catch(() => { });
+  $('goScan').onclick = () => show('scan');
+  function camStop() { if (cam) { const c = cam; cam = null; c.getTracks().forEach(t => t.stop()); $('cam').srcObject = null; } }
+  async function scanView() {
+    const v = $('cam'); $('scInfo').textContent = 'PC の画面の QR コードを、枠いっぱいに写してください。'; let st;
+    try { st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } }); } catch (e) { $('scInfo').textContent = 'カメラを使えませんでした。ブラウザの設定で許可するか、スマホのふつうのカメラで QR コードを写してください。'; return; }
+    if (screen !== 'scan') return st.getTracks().forEach(t => t.stop()); cam = st; v.srcObject = st; try { await v.play(); } catch (e) { }
+    const det = new BarcodeDetector({ formats: ['qr_code'] }); let last = '';
+    while (cam === st) { let cs = []; try { cs = await det.detect(v); } catch (e) { } if (cam !== st) return; for (const c of cs) if (c.rawValue !== last) { last = c.rawValue; if (await receive(last)) return; } await new Promise(r => setTimeout(r, 120)); }
+  }
 
   // 家族に送る・受け取る（点数は入れない）
   $('exp').onclick = async () => {
@@ -527,7 +562,7 @@
       x.textContent = 'ここから歌う'; x.onclick = () => { from = Math.max(0, p.start - 3); show('sing'); }; e.append(s, x); l.append(e);
     }
   }  $('again').onclick = () => { from = 0; show('sing'); };
-  addEventListener('pagehide', save);
+  addEventListener('pagehide', () => { try { if (localStorage.getItem(KEY) === seen) save(); } catch (e) { } }); addEventListener('storage', sync); document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
   addEventListener('resize', () => { if (screen === 'edit') editDraw(); });
-  show('home');
+  show('home'); arrive(); addEventListener('hashchange', arrive);
 })();
